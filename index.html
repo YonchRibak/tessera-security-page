@@ -1,0 +1,372 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Data Security · Tessera</title>
+<meta name="description" content="How Tessera protects your data: delegated identity, role-based access, validated input, and encrypted transport — with an honest view of what we're still hardening." />
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M16 2l11 4v8c0 7-4.6 12.4-11 16C9.6 26.4 5 21 5 14V6z' fill='%232f6f6b'/%3E%3C/svg%3E" />
+<style>
+  :root {
+    --paper: #f4f6f5;
+    --card: #ffffff;
+    --ink: #17222c;
+    --body: #43535f;
+    --muted: #6b7a84;
+    --border: #e0e7e4;
+    --border-strong: #cbd6d2;
+    --accent: #2f6f6b;
+    --accent-ink: #23524f;
+    --accent-soft: #e6f0ee;
+    --good: #2f7d5b;
+    --good-soft: #e4f1ea;
+    --plan: #8a6414;
+    --plan-soft: #f5ecd8;
+    --shadow: 0 1px 2px rgba(23,34,44,.05), 0 8px 24px -16px rgba(23,34,44,.25);
+    --maxw: 60rem;
+    --serif: Georgia, "Iowan Old Style", "Times New Roman", serif;
+    --sans: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    --mono: ui-monospace, "SF Mono", "Cascadia Mono", "Roboto Mono", Menlo, Consolas, monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --paper: #0f161c;
+      --card: #17212a;
+      --ink: #e9eff1;
+      --body: #b7c4cc;
+      --muted: #8496a0;
+      --border: #26333d;
+      --border-strong: #33434e;
+      --accent: #55b7af;
+      --accent-ink: #8fd6cf;
+      --accent-soft: #17302e;
+      --good: #57b98a;
+      --good-soft: #163024;
+      --plan: #d9ad57;
+      --plan-soft: #322a15;
+      --shadow: 0 1px 2px rgba(0,0,0,.3), 0 10px 30px -18px rgba(0,0,0,.6);
+    }
+  }
+  :root[data-theme="light"] {
+    --paper: #f4f6f5; --card: #ffffff; --ink: #17222c; --body: #43535f; --muted: #6b7a84;
+    --border: #e0e7e4; --border-strong: #cbd6d2; --accent: #2f6f6b; --accent-ink: #23524f;
+    --accent-soft: #e6f0ee; --good: #2f7d5b; --good-soft: #e4f1ea; --plan: #8a6414; --plan-soft: #f5ecd8;
+    --shadow: 0 1px 2px rgba(23,34,44,.05), 0 8px 24px -16px rgba(23,34,44,.25);
+  }
+  :root[data-theme="dark"] {
+    --paper: #0f161c; --card: #17212a; --ink: #e9eff1; --body: #b7c4cc; --muted: #8496a0;
+    --border: #26333d; --border-strong: #33434e; --accent: #55b7af; --accent-ink: #8fd6cf;
+    --accent-soft: #17302e; --good: #57b98a; --good-soft: #163024; --plan: #d9ad57; --plan-soft: #322a15;
+    --shadow: 0 1px 2px rgba(0,0,0,.3), 0 10px 30px -18px rgba(0,0,0,.6);
+  }
+
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0;
+    background: var(--paper);
+    color: var(--body);
+    font-family: var(--sans);
+    font-size: 17px;
+    line-height: 1.65;
+    -webkit-font-smoothing: antialiased;
+  }
+  .wrap { max-width: var(--maxw); margin-inline: auto; padding-inline: clamp(1.25rem, 4vw, 2.5rem); }
+
+  a { color: var(--accent-ink); text-decoration-color: color-mix(in srgb, var(--accent) 45%, transparent); text-underline-offset: 3px; }
+  a:hover { text-decoration-color: var(--accent); }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 3px; }
+
+  h1, h2, h3 { font-family: var(--serif); color: var(--ink); font-weight: 600; text-wrap: balance; line-height: 1.2; }
+
+  /* ---- Top bar ---- */
+  .topbar {
+    border-bottom: 1px solid var(--border);
+    background: color-mix(in srgb, var(--paper) 85%, transparent);
+    position: sticky; top: 0; z-index: 10; backdrop-filter: blur(8px);
+  }
+  .topbar .wrap { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding-block: .85rem; }
+  .brand { display: inline-flex; align-items: center; gap: .55rem; font-family: var(--serif); font-weight: 600; color: var(--ink); font-size: 1.05rem; }
+  .brand svg { width: 20px; height: 22px; display: block; }
+  .topbar nav { font-family: var(--mono); font-size: .72rem; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
+
+  /* ---- Hero ---- */
+  .hero { padding-block: clamp(3rem, 8vw, 5.5rem) clamp(2rem, 5vw, 3rem); }
+  .eyebrow {
+    font-family: var(--mono); font-size: .74rem; letter-spacing: .16em; text-transform: uppercase;
+    color: var(--accent-ink); display: inline-block; margin-bottom: 1.1rem;
+  }
+  .hero h1 { font-size: clamp(2.1rem, 5.5vw, 3.25rem); margin: 0 0 1.1rem; letter-spacing: -.01em; }
+  .hero p.lede { font-size: clamp(1.05rem, 2.2vw, 1.25rem); max-width: 42ch; margin: 0; color: var(--body); }
+
+  .beta {
+    margin-top: 2rem; display: flex; gap: .85rem; align-items: flex-start;
+    background: var(--plan-soft); border: 1px solid color-mix(in srgb, var(--plan) 30%, var(--border));
+    border-radius: 10px; padding: .9rem 1.1rem; max-width: 46rem;
+  }
+  .beta .dot { flex: none; margin-top: .45rem; width: .5rem; height: .5rem; border-radius: 50%; background: var(--plan); }
+  .beta p { margin: 0; font-size: .92rem; color: var(--body); }
+  .beta strong { color: var(--ink); }
+
+  /* ---- Principles strip ---- */
+  .principles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1px; background: var(--border); border-block: 1px solid var(--border); }
+  .principles .cell { background: var(--paper); padding: 1.6rem clamp(1.25rem, 3vw, 2rem); }
+  .principles h3 { font-size: 1.05rem; margin: 0 0 .35rem; }
+  .principles p { margin: 0; font-size: .92rem; color: var(--muted); }
+  @media (max-width: 640px) { .principles { grid-template-columns: 1fr; } }
+
+  /* ---- Sections ---- */
+  section.block { padding-block: clamp(2.75rem, 6vw, 4rem); }
+  .section-head { max-width: 46ch; margin-bottom: 1.9rem; }
+  .section-head h2 { font-size: clamp(1.5rem, 3.5vw, 2rem); margin: 0 0 .5rem; }
+  .section-head p { margin: 0; color: var(--muted); }
+  .kicker { font-family: var(--mono); font-size: .72rem; letter-spacing: .14em; text-transform: uppercase; color: var(--accent-ink); display: block; margin-bottom: .7rem; }
+
+  .grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 1rem; }
+  @media (max-width: 720px) { .grid { grid-template-columns: 1fr; } }
+
+  .card {
+    background: var(--card); border: 1px solid var(--border); border-radius: 12px;
+    padding: 1.4rem 1.5rem; box-shadow: var(--shadow); display: flex; flex-direction: column; gap: .55rem;
+  }
+  .card h3 { font-family: var(--sans); font-size: 1.02rem; font-weight: 650; color: var(--ink); margin: 0; letter-spacing: -.005em; }
+  .card p { margin: 0; font-size: .93rem; color: var(--body); }
+
+  .pill {
+    align-self: flex-start; font-family: var(--mono); font-size: .68rem; letter-spacing: .05em;
+    text-transform: uppercase; padding: .2rem .5rem; border-radius: 999px; font-weight: 500;
+    display: inline-flex; align-items: center; gap: .35rem;
+  }
+  .pill::before { content: ""; width: .4rem; height: .4rem; border-radius: 50%; background: currentColor; }
+  .pill.in { color: var(--good); background: var(--good-soft); }
+  .pill.plan { color: var(--plan); background: var(--plan-soft); }
+
+  /* ---- Subprocessors ---- */
+  .subs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; }
+  @media (max-width: 720px) { .subs { grid-template-columns: 1fr; } }
+  .sub {
+    background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 1.25rem 1.4rem;
+  }
+  .sub .name { font-family: var(--serif); font-size: 1.15rem; color: var(--ink); margin: 0 0 .15rem; }
+  .sub .role { font-family: var(--mono); font-size: .7rem; letter-spacing: .06em; text-transform: uppercase; color: var(--accent-ink); }
+  .sub p { margin: .6rem 0 0; font-size: .88rem; color: var(--muted); }
+
+  /* ---- Roadmap ---- */
+  .roadmap {
+    background: var(--accent-soft); border: 1px solid color-mix(in srgb, var(--accent) 25%, var(--border));
+    border-radius: 14px; padding: clamp(1.5rem, 4vw, 2.25rem);
+  }
+  .roadmap h2 { margin-top: 0; }
+  .roadmap ul { margin: 1.1rem 0 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(2, 1fr); gap: .7rem 1.5rem; }
+  @media (max-width: 640px) { .roadmap ul { grid-template-columns: 1fr; } }
+  .roadmap li { position: relative; padding-inline-start: 1.4rem; font-size: .93rem; color: var(--body); }
+  .roadmap li::before { content: ""; position: absolute; inset-inline-start: 0; top: .55em; width: .55rem; height: .55rem; border: 2px solid var(--accent); border-radius: 2px; }
+
+  /* ---- Contact ---- */
+  .contact { text-align: center; padding-block: clamp(2.5rem, 6vw, 4rem); }
+  .contact h2 { font-size: clamp(1.4rem, 3.5vw, 1.9rem); margin: 0 0 .6rem; }
+  .contact p { margin: 0 auto 1.4rem; max-width: 40ch; color: var(--muted); }
+  .mail {
+    display: inline-block; font-family: var(--mono); font-size: .95rem; padding: .7rem 1.2rem;
+    border: 1px solid var(--border-strong); border-radius: 999px; color: var(--ink); text-decoration: none; background: var(--card);
+  }
+  .mail:hover { border-color: var(--accent); }
+
+  footer { border-top: 1px solid var(--border); }
+  footer .wrap { padding-block: 1.8rem; display: flex; flex-wrap: wrap; gap: .5rem 1.5rem; justify-content: space-between; align-items: center; font-size: .82rem; color: var(--muted); }
+  footer .meta { font-family: var(--mono); font-size: .72rem; letter-spacing: .03em; }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .card { transition: border-color .18s ease, transform .18s ease; }
+    .card:hover { border-color: var(--border-strong); transform: translateY(-1px); }
+  }
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="wrap">
+    <span class="brand">
+      <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 2l11 4v8c0 7-4.6 12.4-11 16C9.6 26.4 5 21 5 14V6z" fill="var(--accent)"/></svg>
+      Tessera
+    </span>
+    <nav>Data Security</nav>
+  </div>
+</div>
+
+<header class="hero">
+  <div class="wrap">
+    <span class="eyebrow">Trust &amp; Data Security</span>
+    <h1>How Tessera protects your data.</h1>
+    <p class="lede">Tessera manages rosters and personnel data for organizations that can't afford to be careless with either. Here is exactly how we handle security — including what we're still building.</p>
+
+    <div class="beta">
+      <span class="dot" aria-hidden="true"></span>
+      <p><strong>Tessera is in active beta.</strong> Our security practices are real and in use today, and we're transparent about what's still being hardened as we move toward general availability. The roadmap below reflects that honestly.</p>
+    </div>
+  </div>
+</header>
+
+<div class="principles">
+  <div class="cell">
+    <h3>Least privilege</h3>
+    <p>You only ever reach data for the organizations you belong to — checked on every request.</p>
+  </div>
+  <div class="cell">
+    <h3>Delegated identity</h3>
+    <p>We don't build or store passwords. Credentials are handled by a specialist identity provider.</p>
+  </div>
+  <div class="cell">
+    <h3>Validated by default</h3>
+    <p>Input is checked against strict schemas before it's ever written to the database.</p>
+  </div>
+</div>
+
+<main>
+  <!-- Identity -->
+  <section class="block wrap">
+    <div class="section-head">
+      <span class="kicker">Identity &amp; sign-in</span>
+      <h2>Your login isn't ours to fumble.</h2>
+      <p>Authentication is delegated to Clerk, a dedicated identity platform, so credential handling never sits inside our application.</p>
+    </div>
+    <div class="grid">
+      <article class="card">
+        <span class="pill in">In place</span>
+        <h3>No passwords stored</h3>
+        <p>Tessera stores no passwords or password hashes. Sign-in, sessions, and credentials are owned entirely by Clerk. Our database only holds your profile and membership records.</p>
+      </article>
+      <article class="card">
+        <span class="pill in">In place</span>
+        <h3>Signed account events</h3>
+        <p>Every account event we receive from our identity provider is cryptographically signature-verified (Svix) before it's trusted. Unsigned or tampered requests are rejected.</p>
+      </article>
+    </div>
+  </section>
+
+  <!-- Access control -->
+  <section class="block wrap">
+    <div class="section-head">
+      <span class="kicker">Access control</span>
+      <h2>Every request proves who it is.</h2>
+      <p>Roster data can be sensitive, so access is scoped to your organizations and your role — and re-verified on each API call, not just at login.</p>
+    </div>
+    <div class="grid">
+      <article class="card">
+        <span class="pill in">In place</span>
+        <h3>Role-based permissions</h3>
+        <p>Three membership roles — Entity Creator, Roster Manager, and Regular User — determine what you can view and change, with management actions restricted to manager roles.</p>
+      </article>
+      <article class="card">
+        <span class="pill in">In place</span>
+        <h3>Membership-scoped access</h3>
+        <p>Each API request re-checks your identity and your active membership in the specific organization before returning any data. Pending, unapproved members receive no access.</p>
+      </article>
+    </div>
+  </section>
+
+  <!-- Data protection -->
+  <section class="block wrap">
+    <div class="section-head">
+      <span class="kicker">Data handling</span>
+      <h2>Clean data in, encrypted data across the wire.</h2>
+      <p>We validate what comes in and rely on a modern ORM so queries are safe by construction.</p>
+    </div>
+    <div class="grid">
+      <article class="card">
+        <span class="pill in">In place</span>
+        <h3>Schema-validated input</h3>
+        <p>Incoming data is validated against strict schemas (Zod) before database operations, and custom fields are checked against each organization's own defined schema.</p>
+      </article>
+      <article class="card">
+        <span class="pill in">In place</span>
+        <h3>Parameterized queries</h3>
+        <p>Database access runs through the Prisma ORM with parameterized queries. There is no hand-assembled SQL, removing the most common injection vector.</p>
+      </article>
+      <article class="card">
+        <span class="pill in">In place</span>
+        <h3>Encrypted in transit</h3>
+        <p>All traffic to Tessera is served over TLS/HTTPS, and data is stored on managed infrastructure that encrypts data at rest.</p>
+      </article>
+      <article class="card">
+        <span class="pill in">In place</span>
+        <h3>Clean deletion</h3>
+        <p>When an account or organization is removed, related records are cascaded out of our database, and the linked identity-provider account is deleted as well.</p>
+      </article>
+    </div>
+  </section>
+
+  <!-- Infrastructure -->
+  <section class="block wrap">
+    <div class="section-head">
+      <span class="kicker">Infrastructure &amp; providers</span>
+      <h2>Built on infrastructure that takes security seriously.</h2>
+      <p>We partner with established providers and inherit their platform security, compliance, and operational rigor.</p>
+    </div>
+    <div class="subs">
+      <div class="sub">
+        <p class="name">Clerk</p>
+        <span class="role">Identity &amp; auth</span>
+        <p>Manages credentials, sessions, and multi-factor options so authentication is never our application's responsibility.</p>
+      </div>
+      <div class="sub">
+        <p class="name">Supabase</p>
+        <span class="role">Managed database</span>
+        <p>Hosts our PostgreSQL database on managed infrastructure with encryption at rest.</p>
+      </div>
+      <div class="sub">
+        <p class="name">Vercel</p>
+        <span class="role">Application hosting</span>
+        <p>Serves the application over a global edge network with TLS enforced by default.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- Roadmap -->
+  <section class="block wrap">
+    <div class="roadmap">
+      <span class="kicker">Continuously hardening</span>
+      <h2>What we're strengthening next.</h2>
+      <p style="margin:.4rem 0 0; color:var(--body); max-width:52ch;">We'd rather be honest than impressive. As Tessera moves from beta toward general availability, these are the security investments actively on our roadmap:</p>
+      <ul>
+        <li>Database-level access policies as a second layer beneath application checks</li>
+        <li>Expanded, enforced multi-factor authentication</li>
+        <li>Formal, automated backup and recovery</li>
+        <li>Security response headers and content-security policy</li>
+        <li>Request rate limiting and abuse protection</li>
+        <li>Continuous error monitoring and alerting</li>
+        <li>Independent third-party security review</li>
+      </ul>
+    </div>
+  </section>
+
+  <!-- Contact -->
+  <section class="contact wrap">
+    <h2>Found a security issue?</h2>
+    <p>We welcome responsible disclosure. Reach our team directly and we'll respond promptly.</p>
+    <a class="mail" href="mailto:yonch.baalil@gmail.com">yonch.baalil@gmail.com</a>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <span>© Tessera — Roster management for organizations of every shape.</span>
+    <span class="meta">Last reviewed 17 Jul 2026</span>
+  </div>
+</footer>
+
+<script>
+  // Respect an explicit theme toggle if the host stamps data-theme; otherwise follow the OS.
+  // No-op guard so the page is fully functional with JS disabled.
+  (function () {
+    try {
+      var root = document.documentElement;
+      if (!root.hasAttribute('data-theme')) {
+        // leave to prefers-color-scheme; nothing to do
+      }
+    } catch (e) {}
+  })();
+</script>
+
+</body>
+</html>
